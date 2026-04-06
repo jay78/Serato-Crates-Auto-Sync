@@ -1,6 +1,6 @@
 # Serato Crates Auto Sync
 
-Automatically create and update [Serato DJ](https://serato.com/) crates and subcrates from a folder structure.
+Automatically create and update [Serato DJ](https://serato.com/dj) crates and subcrates from a folder structure.
 
 If you organize your music in folders and subfolders by genre, this script mirrors that hierarchy into Serato crates — so you don't have to manually drag tracks into crates every time you add new music.
 
