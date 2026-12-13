@@ -69,10 +69,10 @@ def _build_columns() -> bytes:
 def _build_track(filepath: str) -> bytes:
     """Build an otrk entry for a single track.
 
-    Serato stores paths without leading '/', relative to the filesystem root.
+    Paths are relative to the root of the drive containing the crate.
     e.g. 'Users/me/Music/Sons/Afro/track.flac'
     """
-    rel_path = filepath.lstrip("/")
+    rel_path = filepath.replace(os.sep, "/")
     payload = _tag("ptrk", _utf16be(rel_path))
     return _tag("otrk", payload)
 
@@ -92,6 +92,8 @@ def collect_audio_recursive(directory: str) -> list[str]:
     files = []
     for root, _dirs, filenames in os.walk(directory):
         for f in filenames:
+            if f.startswith("._"):  # macOS metadata files on USB drives
+                continue
             _, ext = os.path.splitext(f)
             if ext.lower() in AUDIO_EXTENSIONS:
                 files.append(os.path.join(root, f))
@@ -144,7 +146,12 @@ def main():
     args = parser.parse_args()
 
     serato_dir = os.path.join(args.serato_dir, "_Serato_", "Subcrates")
-    music_dir = args.music_dir
+    music_dir = os.path.realpath(args.music_dir)
+    library_root = os.path.realpath(args.serato_dir)
+    # External libraries live at the drive root. Local ~/Music uses /.
+    drive_root = library_root if os.path.ismount(library_root) else os.path.abspath(os.sep)
+    if os.path.commonpath([drive_root, music_dir]) != drive_root:
+        parser.error("Music must be on the same drive as the external library.")
 
     if not os.path.isdir(music_dir):
         print(f"Error: music directory not found: {music_dir}")
@@ -170,7 +177,7 @@ def main():
     for crate_name, audio_files in crates:
         crate_filename = f"{crate_name}.crate"
         crate_path = os.path.join(serato_dir, crate_filename)
-        crate_data = build_crate(audio_files)
+        crate_data = build_crate([os.path.relpath(path, drive_root) for path in audio_files])
 
         if os.path.isfile(crate_path):
             with open(crate_path, "rb") as f:
